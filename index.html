@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>日常チェックリスト</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      max-width: 480px;
+      margin: 40px auto;
+      padding: 0 16px;
+      line-height: 1.6;
+      background: #f5f5f5;
+    }
+    h1 {
+      font-size: 1.4rem;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+    }
+    .item {
+      display: flex;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .item:last-child {
+      margin-bottom: 0;
+    }
+    .item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin-right: 10px;
+    }
+    .btn-row {
+      margin-top: 20px;
+      display: flex;
+      gap: 8px;
+    }
+    button {
+      flex: 1;
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    #saveButton {
+      background: #4caf50;
+      color: #fff;
+    }
+    #clearButton {
+      background: #e0e0e0;
+      color: #333;
+    }
+    #message {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: #555;
+    }
+  </style>
+</head>
+<body>
+  <h1>日常の実行チェック</h1>
+
+  <div class="card">
+    <div id="itemList"></div>
+
+    <div style="display:flex; gap:8px; margin-top:16px;">
+      <input id="newItemInput" type="text" placeholder="新しい項目名" style="flex:1; padding:8px; border-radius:8px; border:1px solid #ccc;">
+      <button id="addItemButton" style="padding:8px 12px; border-radius:8px; border:none; background:#2196f3; color:white;">追加</button>
+    </div>
+
+    <div class="btn-row">
+      <button id="saveButton">記録する</button>
+      <button id="clearButton">リセット</button>
+    </div>
+    <div id="message"></div>
+  </div>
+
+  <script>
+    const itemList = document.getElementById('itemList');
+    const addItemButton = document.getElementById('addItemButton');
+    const newItemInput = document.getElementById('newItemInput');
+    const saveButton = document.getElementById('saveButton');
+    const clearButton = document.getElementById('clearButton');
+    const message = document.getElementById('message');
+
+    const STORAGE_KEY = 'dynamicChecklist';
+
+    function formatNow() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      return `${y}/${m}/${d} ${hh}:${mm}`;
+    }
+
+    function createItem(name, checked = false, time = '') {
+      const div = document.createElement('div');
+      div.className = 'item';
+
+      const left = document.createElement('div');
+      left.className = 'left';
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = checked;
+
+      const label = document.createElement('label');
+      label.textContent = name;
+
+      const timeEl = document.createElement('span');
+      timeEl.className = 'timestamp';
+      timeEl.textContent = time;
+
+      checkbox.addEventListener('change', () => {
+        if (checkbox.checked) {
+          timeEl.textContent = formatNow();
+        } else {
+          timeEl.textContent = '';
+        }
+        saveState();
+      });
+
+      left.appendChild(checkbox);
+      left.appendChild(label);
+      div.appendChild(left);
+      div.appendChild(timeEl);
+
+      itemList.appendChild(div);
+    }
+
+    function saveState() {
+      const data = [];
+      const items = itemList.querySelectorAll('.item');
+
+      items.forEach(item => {
+        const label = item.querySelector('label').textContent;
+        const checkbox = item.querySelector('input');
+        const time = item.querySelector('.timestamp').textContent;
+        data.push({ name: label, checked: checkbox.checked, time });
+      });
+
+      const savedAt = formatNow();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: data, savedAt }));
+      message.textContent = '記録しました：' + savedAt;
+    }
+
+    function loadState() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (!saved) return;
+
+      try {
+        const data = JSON.parse(saved);
+        itemList.innerHTML = '';
+        data.items.forEach(i => createItem(i.name, i.checked, i.time));
+        if (data.savedAt) message.textContent = '最終記録：' + data.savedAt;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function clearState() {
+      itemList.innerHTML = '';
+      localStorage.removeItem(STORAGE_KEY);
+      message.textContent = 'チェックをリセットしました。';
+    }
+
+    addItemButton.addEventListener('click', () => {
+      const name = newItemInput.value.trim();
+      if (name === '') return;
+      createItem(name);
+      newItemInput.value = '';
+      saveState();
+    });
+
+    saveButton.addEventListener('click', saveState);
+    clearButton.addEventListener('click', clearState);
+
+    loadState();
+  </script>
+</body>
+</html>
